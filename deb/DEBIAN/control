@@ -1,0 +1,9 @@
+Package: com.xboxbridge.focusremote
+Name: XboxBridge FocusRemote
+Version: 4.1
+Architecture: iphoneos-arm
+Description: TV-style D-pad navigation of home screen icons with Xbox controller. No VoiceOver required.
+Maintainer: WorkBuddy
+Author: WorkBuddy
+Section: Tweaks
+Depends: mobilesubstrate
