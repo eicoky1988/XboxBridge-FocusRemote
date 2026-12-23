@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decode package
+        run: |
+          mkdir -p dist
+          base64 -d dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb.b64 \
+            > dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
+          sha256sum dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v4.1
+          name: XboxBridge FocusRemote 4.1
+          files: dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
+          body: |
+            Stable 4.1 release for iPad 3,1 on iOS 8.4.1.
+
+            ## Highlights
+
+            - SpringBoard-only injection
+            - Xbox controller D-pad navigation on the home screen
+            - A opens the selected app
+            - B acts as Home
+            - X returns to the home screen
+            - Y opens Spotlight
+            - LB / RB page left / right
+            - View closes a folder
+            - Menu locks the screen
+
+            ## Install
+
+            See [docs/INSTALL.md](https://github.com/eicoky1988/XboxBridge-FocusRemote/blob/main/docs/INSTALL.md).
+
+            ## Package
+
+            `com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb`
+
+            SHA-256:
+
+            ```text
+            b0c315eb9bbc68c249621a9cf5a1c05299b3ef62d3b5b07d516ecb8889b6a7a6
+            ```
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
