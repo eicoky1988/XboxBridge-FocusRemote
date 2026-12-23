@@ -1,0 +1,7 @@
+build/
+*.o
+*.dylib
+*.deb
+!dist/*.deb
+__pycache__/
+*.pyc
