@@ -13,16 +13,37 @@ Xbox 无线手柄遥控越狱 iPad 的 MobileSubstrate 插件（iOS 8.4.1 / armv
 - X 键回主屏，带模式去抖（避免转场期误判）
 - App 内：圆点光标 + A 点按 / B 返回 / LB 按住 / RB 上滑（IOHID 触摸合成路线——**在部分设备上 App 内点击无效果，属已知限制**，主屏导航完全可用）
 
+## 系统 / 越狱 / 辅助软件要求
+
+| 类别 | 要求 |
+|------|------|
+| 设备 | iPad 3（`iPad3,1`，armv7）；其他设备未测试 |
+| 系统 | iOS 8.4.1；其他版本未测试 |
+| 越狱 | 不完美越狱（pangu / TaiG / etason），需已装 **Cydia Substrate / MobileSubstrate**（Cydia 默认自带） |
+| VoiceOver | **不需要**，也不要开启 |
+| 手柄 | Xbox 无线蓝牙手柄，VID `0x045E`（Xbox One S / Series 蓝牙版）；其他 VID 或有线/360 非蓝牙手柄不匹配 |
+| iPad 必装 | **Filza**（或 iFile）：安装 deb、故障恢复删文件 |
+| iPad 推荐 | **Cydia**：卸载插件、安全模式 |
+| iPad 可选 | **OpenSSH**、**Apple File Conduit 2 (afc2)**：Mac 端 SSH / AFC 全盘救援 |
+| Mac 可选 | `pymobiledevice3` 或 `libimobiledevice`（含 `ifuse`）用于 USB 传文件/救援；源码构建需 macOS + Xcode 命令行工具 |
+
+## 按键说明（4.1）
+
+- 主屏：左摇杆/十字键移动图标焦点（含 Dock），A 打开 App，X 回主屏，B 主屏键，Y Spotlight，View 关文件夹，Menu 锁屏
+- 边缘翻页：焦点到最右列再按右 → 下一页；最左列再按左 → 上一页
+- App 内：圆点光标 + A 点按 / B 返回滑动 / LB 按住放开 / RB 上滑（iOS 8.4.1 上设置等原生 App 不响应合成触摸，属已知限制）
+- 开机后 60 秒宽限期内忽略手柄输入
+
 ## 安装
 
-1. 设备需已越狱（iOS 8.4.1，pangu/TaiG）并装有 MobileSubstrate（Cydia 自动装）
+1. 满足上表要求，手柄在 iOS「设置 → 蓝牙」配对好
 2. 用 Filza/iFile 打开 `com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb` 安装，或 SCP 到设备后：
    ```sh
    dpkg -i com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
    su mobile -c uicache
    killall -9 SpringBoard
    ```
-3. 打开 Xbox 手柄（长按西瓜键），蓝牙连上后即可在主屏导航
+3. 重启，等 60 秒后即可用主屏导航
 
 ## 卸载
 

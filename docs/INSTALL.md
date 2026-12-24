@@ -4,11 +4,28 @@ This guide installs the stable **4.1** release on a jailbroken iPad 3 running iO
 
 ## Requirements
 
-- iPad 3,1
-- iOS 8.4.1
-- Jailbreak with MobileSubstrate / Cydia Substrate installed
-- Filza File Manager or another `.deb` installer
-- Xbox wireless controller paired over Bluetooth
+### System / jailbreak
+- **Device**: iPad 3 (`iPad3,1`, armv7). Other devices untested.
+- **OS**: iOS 8.4.1. Other iOS versions untested.
+- **Jailbreak**: untethered (pangu / TaiG / etason) with **Cydia Substrate / MobileSubstrate** (installed by Cydia by default).
+- **VoiceOver**: NOT required. Do not enable VoiceOver.
+
+### Controller
+- Xbox wireless controller with **Bluetooth HID**, **Vendor ID `0x045E`** (Xbox One S / Series Bluetooth).
+- Pair in **Settings → Bluetooth** on the iPad.
+- Other VIDs / non-Bluetooth controllers will not be matched.
+
+### Auxiliary software on iPad
+| App | Why | Needed |
+|-----|-----|--------|
+| **Filza** (or iFile) | Install `.deb`, remove files during rollback | Yes |
+| **Cydia** | Uninstall package; Substrate Safe Mode | Recommended |
+| **OpenSSH** | Optional SSH rescue (`root` / `alpine` by default) | Optional |
+| **Apple File Conduit 2 (afc2)** | Optional full-disk AFC access from Mac for rescue | Optional |
+
+### Auxiliary software on Mac (optional)
+- `pymobiledevice3` (`pip install --user --break-system-packages pymobiledevice3`) or `libimobiledevice` (`brew install libimobiledevice`, `ifuse`) for USB file transfer / rescue.
+- macOS + Xcode command line tools for building from source only.
 
 ## 1. Download the package
 
@@ -101,8 +118,9 @@ App-internal control (virtual cursor + IOHID synthetic touch) is present in 4.1,
 
 If the system cannot boot normally:
 
-1. Force-restart while holding **Volume Up** to enter MobileSubstrate Safe Mode.
-2. Open Filza.
+1. Force-restart: hold **Power + Home** until the Apple logo appears, then release.
+2. **Immediately press and hold Volume Up** the moment the white Apple logo appears; keep holding until the lock screen (1–2 min). This boots with MobileSubstrate disabled (Safe Mode).
+3. Open Filza.
 3. Delete:
 
 ```text

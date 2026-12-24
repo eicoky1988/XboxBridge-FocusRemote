@@ -4,6 +4,31 @@ Stable **4.1** home-screen navigation tweak for a jailbroken **iPad 3,1 on iOS 8
 
 This repository keeps the version that was confirmed to boot and run normally on the target device.
 
+## Requirements
+
+### Device / OS
+- **iPad 3** (`iPad3,1`, armv7). Other iOS 8 armv7 devices are untested.
+- **iOS 8.4.1** (other 8.x versions untested).
+- **Untethered jailbreak** (pangu / TaiG / etason) with **Cydia Substrate / MobileSubstrate** installed. Cydia installs Substrate automatically.
+- No VoiceOver required — the tweak reads Xbox HID reports directly via IOKit.
+
+### Controller
+- Xbox wireless controller with **Bluetooth HID**, **Vendor ID `0x045E`** (Xbox One S / Series Bluetooth controllers).
+- Pair it in iOS **Settings → Bluetooth** before use.
+- Wired / Xbox 360 non-Bluetooth controllers and third-party controllers with other VIDs are **not matched**.
+
+### Auxiliary software on the iPad
+| App | Purpose | Required |
+|-----|---------|----------|
+| **Filza** (or iFile) | Install the `.deb`; delete the 2 files for rollback | Yes (install) |
+| **Cydia** | Uninstall the package / Substrate Safe Mode | Recommended |
+| **OpenSSH** | Optional SSH rescue from Mac over USB/Wi-Fi | Optional |
+| **Apple File Conduit 2 (afc2)** | Optional full-filesystem AFC access for rescue | Optional |
+
+### Auxiliary software on the Mac (optional)
+- `pymobiledevice3` or `libimobiledevice` (`idevicepair`, `ifuse`) — copy `.deb` / rescue files over USB.
+- **macOS + Xcode command line tools** — only for building from source.
+
 ## Status
 
 - Tested device: iPad 3,1
