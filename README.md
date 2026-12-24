@@ -11,35 +11,47 @@ This repository keeps the version that was confirmed to boot and run normally on
 - Injection target: `com.apple.springboard` only
 - Included package: `FocusRemote` 4.1
 
-This release focuses on **home-screen navigation**. It does **not** include `FocusTouch`, global UIKit injection, or synthetic system touch.
+This release focuses on **home-screen navigation**. It does **not** include `FocusTouch`, global UIKit injection, or semantic IPC.
 
-## Features
+⚠️ Do **not** install 5.0 or later: 5.0 injected `com.apple.UIKit` globally and caused a boot loop on iOS 8.4.1. 4.1 is the last confirmed bootable version.
 
-- D-pad and left-stick navigation on the home screen
-- A opens the selected app
-- B acts like the home button
-- X returns to the home screen
-- Y opens Spotlight
-- LB / RB page left / right
-- View closes a folder
-- Menu locks the screen
+## Features / Controls
+
+Home screen:
+- D-pad or left stick: move icon focus (including Dock)
+- A: open selected app / activate
+- X: return to home screen (also exits app mode immediately)
+- Move focus to the rightmost column and press Right → next page (leftmost + Left → previous page)
+- B: Home button (`home pressed`)
+- Y: Spotlight (`spotlight opened`)
+- View: close folder (`folder closed`)
+- Menu: lock (`lock pressed`)
+
+In-app (virtual cursor + IOHID synthetic touch; **known limitation on iOS 8.4.1 iPad 3**: Settings and some native apps do not respond to these synthetic touches):
+- A: tap at cursor
+- B: back swipe
+- LB: touch down/up toggle
+- RB: swipe up
 
 ## Install
 
-See [docs/INSTALL.md](docs/INSTALL.md).
+See [docs/INSTALL.md](docs/INSTALL.md). Also see [v4.1-original/README.md](v4.1-original/README.md) for Chinese notes.
 
 ## Package
 
-Prebuilt package:
+Download from [Releases / v4.1](https://github.com/eicoky1988/XboxBridge-FocusRemote/releases/tag/v4.1):
 
 ```text
-dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
+com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
 ```
+(identical mirror: `com.xboxbridge.focusremote_4.1-original-1_iphoneos-arm.deb`)
+
+Base64 source used by the release workflow: `dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb.b64`
 
 SHA-256:
 
 ```text
-b0c315eb9bbc68c249621a9cf5a1c05299b3ef62d3b5b07d516ecb8889b6a7a6
+626b1d5f06b7574f0fe71ae21959c63b1d1cde893f265b7e79ec768562caf616
 ```
 
 ## Build
@@ -47,8 +59,9 @@ b0c315eb9bbc68c249621a9cf5a1c05299b3ef62d3b5b07d516ecb8889b6a7a6
 ```sh
 ./build.sh
 ```
+Or on macOS: `cd v4.1-original/source && sh build_mac.command`.
 
-The script compiles `src/FocusRemote.mm` for `armv7` and packages `deb/` into a Debian package.
+Note: `src/FocusRemote.mm` and `v4.1-original/source/FocusRemote.mm` are later working copies, not an exact 4.1 source snapshot; the 4.1 binary is authoritative.
 
 ## Rollback
 

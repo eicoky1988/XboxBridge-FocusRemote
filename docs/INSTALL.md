@@ -12,16 +12,17 @@ This guide installs the stable **4.1** release on a jailbroken iPad 3 running iO
 
 ## 1. Download the package
 
-Download:
+Download from [Releases / v4.1](https://github.com/eicoky1988/XboxBridge-FocusRemote/releases/tag/v4.1):
 
 ```text
-dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
+com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
 ```
+(identical mirror in the release: `com.xboxbridge.focusremote_4.1-original-1_iphoneos-arm.deb`)
 
 SHA-256:
 
 ```text
-b0c315eb9bbc68c249621a9cf5a1c05299b3ef62d3b5b07d516ecb8889b6a7a6
+626b1d5f06b7574f0fe71ae21959c63b1d1cde893f265b7e79ec768562caf616
 ```
 
 ## 2. Copy the package to the iPad
@@ -36,7 +37,7 @@ You can use any of these methods:
 Example with `pymobiledevice3`:
 
 ```sh
-pymobiledevice3 afc push dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb /Downloads/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
+pymobiledevice3 afc push com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb /Downloads/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
 ```
 
 ## 3. Install the package
@@ -83,18 +84,18 @@ Wait at least 60 seconds before testing.
 
 ## 7. Test on the home screen
 
-Use:
+Home screen:
 
-- D-pad or left stick to move
-- A to open
-- B for home
-- X to return home
-- Y for Spotlight
-- LB / RB to page left / right
-- View to close a folder
-- Menu to lock
+- D-pad or left stick to move icon focus (including Dock)
+- A to open the selected app
+- X returns to the home screen
+- Move focus to the rightmost column and press Right for next page (leftmost + Left for previous page)
+- B acts as Home button
+- Y opens Spotlight
+- View closes a folder
+- Menu locks the screen
 
-App-internal control is not part of this 4.1 package.
+App-internal control (virtual cursor + IOHID synthetic touch) is present in 4.1, but Settings and some native apps on iOS 8.4.1 iPad 3 do not respond to synthetic touches. App-mode keys: A tap, B back swipe, LB touch toggle, RB swipe up.
 
 ## Rollback
 
@@ -125,9 +126,5 @@ Requirements:
 - Xcode command line tools
 - iPhoneOS SDK
 
-The build outputs:
-
-```text
-build/FocusRemote.dylib
-dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb
-```
+The build outputs `build/FocusRemote.dylib` and the packaged `.deb`.
+`dist/com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb.b64` is the base64-encoded release artifact used by the GitHub Actions workflow.
