@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-Ad-hoc codesign (ldid -S equivalent) for armv7 Mach-O.
-Correctly appends LC_CODE_SIGNATURE + SuperBlob after existing __LINKEDIT
-content, page-aligned, and patches the Mach-O header.
+Reproduce the historical 4.1 metadata for byte comparison only.
+This is not a valid code signature and is not equivalent to ldid.
 """
 import struct, sys
 from pathlib import Path
@@ -69,7 +68,7 @@ def adhoc_sign(path: str) -> bool:
     struct.pack_into("<I", new_data, 20, sizeofcmds + 16)
 
     Path(path).write_bytes(bytes(new_data))
-    print("signed ok: blob at %d size %d, file size %d" % (blob_off, len(superblob), len(new_data)))
+    print("Legacy metadata reproduced for comparison only.")
     return True
 
 if __name__ == "__main__":

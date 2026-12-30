@@ -65,11 +65,6 @@ static inline CGRect CGRectMakeHelper(CGFloat x, CGFloat y, CGFloat w, CGFloat h
 @property (nonatomic, readonly) NSInteger statusBarOrientation;
 @end
 
-@interface CPDistributedMessagingCenter : NSObject
-+ (id)centerNamed:(NSString *)name;
-- (void)runServer;
-@end
-
 @protocol UICoordinateSpace <NSObject>
 - (CGPoint)convertPoint:(CGPoint)point fromCoordinateSpace:(id<UICoordinateSpace>)coordinateSpace;
 - (CGRect)convertRect:(CGRect)rect fromCoordinateSpace:(id<UICoordinateSpace>)coordinateSpace;
@@ -104,8 +99,7 @@ static void XBRFileLog(const char *fmt, ...) {
     va_start(args, fmt);
     vfprintf(file, fmt, args);
     va_end(args);
-    fprintf(file, "
-");
+    fprintf(file, "\n");
     fclose(file);
 }
 
@@ -259,7 +253,6 @@ static void XBRCollectListViews(UIView *view, NSMutableArray *result) {
         XBRLog("[FocusRemote] collected %lu icons from %lu lists", (unsigned long)self.entries.count, (unsigned long)listViews.count);
     }
 }
-
 
 - (void)refreshHighlight {
     // 已被 SB 回收的 iconView 指针可能已悬垂（SIGSEGV 保护）：只碰仍在 window 树里的视图。
@@ -506,7 +499,6 @@ static void XBRCollectListViews(UIView *view, NSMutableArray *result) {
         [self collectEntries];
     }
 }
-
 
 - (void)activate {
     if (self.entries.count == 0) [self collectEntries];
@@ -767,7 +759,6 @@ static void XBRInitTouchEngine(void) {
     XBRStartTouchListener();
 }
 
-
 // 指针状态机：0=无触点 1=按下中
 static BOOL gCursorTouching = NO;
 
@@ -838,169 +829,6 @@ static BOOL XBRFixedPixelPoint(CGPoint pt, CGFloat *fx, CGFloat *fy) {
     } @catch (id ex) {
         return NO;
     }
-}
-
-// ===== SpringBoard <-> App semantic command channel =====
-// The App polls SpringBoard and receives a reply. This avoids registering an
-// IPC server inside a sandboxed App (which is unreliable on iOS 8 without
-// additional bootstrap services). UI work still runs on the App main thread.
-@interface XBRIPCStore : NSObject
-@property (nonatomic, strong) NSMutableDictionary *pendingCommands;
-@property (nonatomic, strong) NSMutableSet *seenBundles;
-@property (nonatomic, strong) NSMutableSet *repliedSequences;
-- (void)enqueueCommand:(NSDictionary *)command forBundle:(NSString *)bundle;
-- (BOOL)hasReplyForSequence:(NSUInteger)sequence;
-- (NSDictionary *)handlePoll:(NSString *)name userInfo:(NSDictionary *)info;
-@end
-
-static XBRIPCStore *gIPCStore = nil;
-static id gIPCCenter = nil;
-static NSUInteger gIPCSequence = 0;
-
-@implementation XBRIPCStore
-
-- (instancetype)init {
-    self = [super init];
-    if (self) {
-        _pendingCommands = [NSMutableDictionary dictionary];
-        _seenBundles = [NSMutableSet set];
-        _repliedSequences = [NSMutableSet set];
-    }
-    return self;
-}
-
-- (void)enqueueCommand:(NSDictionary *)command forBundle:(NSString *)bundle {
-    if (!command || !bundle) return;
-    @synchronized (self) {
-        self.pendingCommands[bundle] = command;
-    }
-}
-
-- (BOOL)hasReplyForSequence:(NSUInteger)sequence {
-    @synchronized (self) {
-        return [self.repliedSequences containsObject:@(sequence)];
-    }
-}
-
-- (NSDictionary *)handlePoll:(NSString *)name userInfo:(NSDictionary *)info {
-    NSString *bundle = info[@"bundle"];
-    if (![bundle isKindOfClass:[NSString class]] || bundle.length == 0) return @{};
-    @synchronized (self) {
-        if (![self.seenBundles containsObject:bundle]) {
-            [self.seenBundles addObject:bundle];
-            XBRLog("[FocusRemote] APP channel online: %s", [bundle UTF8String]);
-        }
-        NSDictionary *result = info[@"result"];
-        if ([result isKindOfClass:[NSDictionary class]]) {
-            NSUInteger sequence = [result[@"seq"] unsignedIntegerValue];
-            if (sequence > 0) [self.repliedSequences addObject:@(sequence)];
-            NSString *action = result[@"action"] ?: @"?";
-            NSString *detail = result[@"detail"] ?: @"";
-            NSString *error = result[@"error"];
-            XBRLog("[FocusRemote] APP reply seq=%lu action=%s ok=%d detail=%s%s%s",
-                   (unsigned long)sequence, [action UTF8String], [result[@"ok"] boolValue] ? 1 : 0,
-                   [detail UTF8String], error ? " error=" : "", error ? [error UTF8String] : "");
-        }
-        NSDictionary *command = self.pendingCommands[bundle];
-        if (!command) return @{};
-        [self.pendingCommands removeObjectForKey:bundle];
-        CGFloat age = CFAbsoluteTimeGetCurrent() - [command[@"time"] doubleValue];
-        if (age > 3.0) {
-            XBRLog("[FocusRemote] APP command expired seq=%lu age=%.2f",
-                   (unsigned long)[command[@"seq"] unsignedIntegerValue], age);
-            return @{};
-        }
-        return @{ @"command": command };
-    }
-}
-
-@end
-
-static void XBRStartIPCReceiver(void) {
-    if (gIPCCenter) return;
-    if (!gIPCStore) gIPCStore = [[XBRIPCStore alloc] init];
-    dlopen("/System/Library/PrivateFrameworks/AppSupport.framework/AppSupport", RTLD_LAZY);
-    Class centerClass = objc_getClass("CPDistributedMessagingCenter");
-    if (!centerClass) {
-        XBRLog("[FocusRemote] IPC ERROR: CPDistributedMessagingCenter unavailable");
-        return;
-    }
-    @try {
-        id center = ((id (*)(id, SEL, id))objc_msgSend)((id)centerClass, @selector(centerNamed:), @"com.xboxbridge.focusremote.springboard");
-        if (!center) {
-            XBRLog("[FocusRemote] IPC ERROR: center creation failed");
-            return;
-        }
-        // 注册必须在 runServer 之前；runServer 会进入服务循环，
-        // 两者都放到独立串行后台线程：mach 消息收发可能阻塞，
-        // 绝不能占用 SpringBoard 主线程，否则启动期会被 watchdog 杀死。
-        dispatch_queue_t ipcQueue = dispatch_queue_create("com.xboxbridge.focusremote.ipc", DISPATCH_QUEUE_SERIAL);
-        dispatch_async(ipcQueue, ^{
-            SEL registerSelector = @selector(registerServerMessageName:target:selector:);
-            if (![center respondsToSelector:registerSelector]) {
-                registerSelector = sel_registerName("registerMessageName:target:selector:");
-            }
-            if (![center respondsToSelector:registerSelector]) {
-                XBRLog("[FocusRemote] IPC ERROR: server registration selector missing");
-                return;
-            }
-            ((void (*)(id, SEL, id, id, SEL))objc_msgSend)(center, registerSelector, @"poll", gIPCStore, @selector(handlePoll:userInfo:));
-            // 必须先让发送端可用，再进入可能阻塞的服务循环。
-            gIPCCenter = center;
-            XBRLog("[FocusRemote] semantic IPC receiver started");
-            SEL run = @selector(runServer);
-            if ([center respondsToSelector:run]) ((void (*)(id, SEL))objc_msgSend)(center, run);
-        });
-    } @catch (NSException *exception) {
-        XBRLog("[FocusRemote] IPC receiver exception: %s", [exception.reason UTF8String]);
-    }
-}
-
-static NSString *XBRFrontAppBundleIdentifier(void) {
-    Class sbClass = objc_getClass("SpringBoard");
-    if (!sbClass) return nil;
-    id sbApp = XBRSafeCall((id)sbClass, @selector(sharedApplication));
-    id frontApp = XBRSafeCall(sbApp, @selector(_accessibilityFrontMostApplication));
-    NSString *bundle = XBRSafeCall(frontApp, @selector(bundleIdentifier));
-    if (!bundle) bundle = XBRSafeCall(frontApp, @selector(displayIdentifier));
-    return bundle;
-}
-
-
-static void XBRSendAppCommand(NSString *action, CGPoint point) {
-    if (!gIPCCenter) {
-        XBRLog("[FocusRemote] APP command dropped: IPC receiver not ready");
-        return;
-    }
-    NSString *bundle = XBRFrontAppBundleIdentifier();
-    if (!bundle) {
-        XBRLog("[FocusRemote] APP command dropped: no foreground bundle");
-        return;
-    }
-    CGFloat fixedX = 0, fixedY = 0;
-    if (!XBRFixedPixelPoint(point, &fixedX, &fixedY)) {
-        XBRLog("[FocusRemote] APP command dropped: fixed coordinate conversion failed");
-        return;
-    }
-    NSUInteger sequence = ++gIPCSequence;
-    NSDictionary *command = @{
-        @"seq": @(sequence),
-        @"action": action,
-        @"fixedX": @(fixedX),
-        @"fixedY": @(fixedY),
-        @"time": @(CFAbsoluteTimeGetCurrent())
-    };
-    if (!gIPCStore) gIPCStore = [[XBRIPCStore alloc] init];
-    [gIPCStore enqueueCommand:command forBundle:bundle];
-    XBRLog("[FocusRemote] APP command queued seq=%lu action=%s bundle=%s fixed=(%.1f,%.1f)",
-           (unsigned long)sequence, [action UTF8String], [bundle UTF8String], fixedX, fixedY);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.5 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        if (![gIPCStore hasReplyForSequence:sequence]) {
-            XBRLog("[FocusRemote] APP command NO REPLY seq=%lu (check FocusTouch injection/App state)",
-                   (unsigned long)sequence);
-        }
-    });
 }
 
 static void XBRNormalizedPoint(CGPoint pt, float *outX, float *outY) {
@@ -1372,7 +1200,6 @@ static id gCursorDot = nil;
 
 static SEL XBRSel(const char *name) { return sel_registerName(name); }
 
-
 static void XBRCursorOverlayEnsure(void) {
     if (gCursorWindow) return;
     @try {
@@ -1447,11 +1274,15 @@ static void XBRCursorWindowResize(void) {
     XBRCursorOverlayMove();
 }
 
-// A 键：把圆点的固定屏幕坐标发送给前台 App，由 FocusTouch 直接触发 UIKit 控件。
+// A 键点按：down + 80ms 后 up（模拟轻点；过短部分控件不识别）
 static void XBRTapAtCursor(void) {
     XBRRefreshScreenSize();
-    gCursorTouching = NO;
-    XBRSendAppCommand(@"tap", gCursor);
+    CGPoint pt = gCursor;
+    XBRSimulateTouch(1, pt);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        XBRSimulateTouch(2, pt);
+    });
 }
 
 // 滑动手势：from → to，duration 内分 steps 步移动
@@ -1624,28 +1455,39 @@ static void XBRHandleInput(XBRInputState input) {
     }
 
     if (gInAppMode) {
-        // ===== App 内：虚拟光标 + FocusTouch 语义操作 =====
-        // 不再初始化或投递 IOHID 触摸；A/B/LB/RB 均由 App 内的 UIKit 插件执行。
-        gCursorTouching = NO;
+        // ===== App 内：虚拟光标 + 触摸合成 =====
+        // 引擎延迟初始化：只在真正进入 App 模式且用户按键时才碰 IOKit（防 SB 启动期卡死）。
+        XBRInitTouchEngine();
+        // A = 点按
         if (pressed & XBRBtnA) {
-            XBRLog("[FocusRemote] APP mode: A semantic tap at (%.0f, %.0f)", gCursor.x, gCursor.y);
+            XBRLog("[FocusRemote] APP mode: A tap at (%.0f, %.0f)", gCursor.x, gCursor.y);
             XBRTapAtCursor();
         }
-        // B = 当前导航控制器返回上一级（支持 iPad 设置的 split view）。
+        // B = 返回：左边缘右滑（iOS 7+ 标准返回手势）。必须滑过屏宽一半以上才会提交返回。
         if (pressed & XBRBtnB) {
-            XBRLog("[FocusRemote] APP mode: B semantic back");
-            XBRSendAppCommand(@"back", gCursor);
+            XBRLog("[FocusRemote] APP mode: B back-swipe");
+            gCursorTouching = NO;
+            XBRSwipeGesture(CGPointMake(1, gScreenH / 2), CGPointMake(gScreenW * 0.72f, gScreenH / 2), 0.22, 14);
         }
-        // LB/RB = 圆点下的滚动视图向上/向下翻一段。
+        // LB = 手指按住/松开切换（拖拽列表、滑块用）
         BOOL lbNew = (pressed & XBRBtnLB) != 0;
         BOOL rbNew = (pressed & XBRBtnRB) != 0;
         if (lbNew) {
-            XBRLog("[FocusRemote] APP mode: LB semantic scroll-up");
-            XBRSendAppCommand(@"scrollUp", gCursor);
+            XBRLog("[FocusRemote] APP mode: LB touchToggle at (%.0f, %.0f)", gCursor.x, gCursor.y);
+            if (!gCursorTouching) {
+                gCursorTouching = YES;
+                XBRSimulateTouch(1, gCursor);
+            } else {
+                gCursorTouching = NO;
+                XBRSimulateTouch(2, gCursor);
+            }
         }
+        // RB = 上滑（内容向下滚：看下面的条目）
         if (rbNew) {
-            XBRLog("[FocusRemote] APP mode: RB semantic scroll-down");
-            XBRSendAppCommand(@"scrollDown", gCursor);
+            XBRLog("[FocusRemote] APP mode: RB swipe-up");
+            gCursorTouching = NO;
+            XBRSwipeGesture(CGPointMake(gScreenW / 2, gScreenH * 0.72f),
+                            CGPointMake(gScreenW / 2, gScreenH * 0.28f), 0.2, 12);
         }
         // X = 回主屏：立即退出 App 模式并锁定 2 秒（防止转场期探测把模式翻回来）
         if (pressed & XBRBtnX) {
@@ -1792,7 +1634,6 @@ static void XBRInputReportCallback(void *context, IOReturn result, void *sender,
     }
 }
 
-
 static uint8_t gReportBuffer[64];
 static void *gMatchedDevice = NULL;
 static CFTypeRef (*gDeviceGetProperty)(void *, CFStringRef) = NULL;
@@ -1814,7 +1655,9 @@ static void XBRHandleMatchedDevice(void *device) {
     if (gMatchedDevice == device) return;
 
     XBRLog("[FocusRemote] Xbox HID connected product=0x%X", product);
-    // App 内操作已改为 FocusTouch 语义调用，不再启动系统触摸监听/伪造引擎。
+    // 手柄一连上就启动触摸监听：这样在主屏上解锁、点按等真实触摸都能被学到，
+    // 不必等进入 App 之后再用手指点屏幕。
+    XBRInitTouchEngine();
     gDeviceOpen(device, 0);
     gDeviceSchedule(device, CFRunLoopGetMain(), kCFRunLoopCommonModes);
     gDeviceRegisterReport(device, gReportBuffer, sizeof(gReportBuffer), (void *)XBRInputReportCallback, NULL);
@@ -1891,14 +1734,9 @@ static void XBRLoadHID(void) {
 __attribute__((constructor))
 static void XBRInitialize(void) {
     @autoreleasepool {
-        // plist 是第一道过滤；这里是第二道，防止过滤器异常时影响系统进程。
-        NSString *bundle = [[NSBundle mainBundle] bundleIdentifier];
-        if (![bundle isEqualToString:@"com.apple.springboard"]) return;
         XBRLog("[FocusRemote] init");
         XBRLoadCalib();
         gRemote = [[XBRFocusRemote alloc] init];
-        gIPCStore = [[XBRIPCStore alloc] init];
         XBRLoadHID();
-        XBRStartIPCReceiver();
     }
 }

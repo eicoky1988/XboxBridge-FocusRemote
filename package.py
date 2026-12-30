@@ -1,82 +1,35 @@
 #!/usr/bin/env python3
+"""Verify the historical release. Never overwrite or repack it."""
+import hashlib
 import io
-import os
+import subprocess
 import tarfile
 from pathlib import Path
 
-ROOT = Path(__file__).parent
-DEB_ROOT = ROOT / "deb"
+ROOT = Path(__file__).resolve().parent
+PACKAGE = ROOT / "v4.1-original" / "com.xboxbridge.focusremote_4.1-1_iphoneos-arm.deb"
+LIB = "Library/MobileSubstrate/DynamicLibraries"
+SHA256 = "626b1d5f06b7574f0fe71ae21959c63b1d1cde893f265b7e79ec768562caf616"
 
-def build_tar_gz(entries):
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz", format=tarfile.GNU_FORMAT) as tf:
-        for path, arcname in entries:
-            ti = tf.gettarinfo(str(path), arcname=arcname)
-            ti.uid = ti.gid = 0
-            ti.uname = ti.gname = "root"
-            if ti.isdir():
-                ti.mode = 0o755
-                tf.addfile(ti)
-            else:
-                ti.mode = 0o755 if arcname.endswith(".dylib") else 0o644
-                with open(path, "rb") as f:
-                    tf.addfile(ti, f)
-    return buf.getvalue()
 
-def collect(root: Path, skip_debian: bool):
-    out = [(root, ".")]
-    for dirpath, dirnames, filenames in os.walk(root):
-        rel_dir = Path(dirpath).relative_to(root)
-        if skip_debian and str(rel_dir).startswith("DEBIAN"):
-            dirnames[:] = []
-            continue
-        for d in sorted(dirnames):
-            full = Path(dirpath) / d
-            rel = (rel_dir / d).as_posix()
-            if skip_debian and rel.startswith("DEBIAN"):
-                continue
-            out.append((full, "./" + rel))
-        for f in sorted(filenames):
-            full = Path(dirpath) / f
-            rel = (rel_dir / f).as_posix()
-            if skip_debian and rel.startswith("DEBIAN"):
-                continue
-            out.append((full, "./" + rel))
-    return out
+def verify_member(name, files):
+    data = subprocess.check_output(["ar", "p", str(PACKAGE), name])
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        entries = [e for e in archive if not e.isdir()]
+        if sorted(e.name for e in entries) != sorted(files):
+            raise SystemExit(f"Unexpected files in {name}")
+        for entry in entries:
+            if not entry.isfile() or archive.extractfile(entry).read() != files[entry.name].read_bytes():
+                raise SystemExit(f"Mismatch: {entry.name}. Do not install local builds.")
+            print(f"Byte match: {entry.name}")
 
-data_gz = build_tar_gz(collect(DEB_ROOT, True))
-control_gz = build_tar_gz([
-    (DEB_ROOT / "DEBIAN" / "control", "./control"),
-])
 
-def ar_member(name: str, data: bytes) -> bytes:
-    header = (
-        name.ljust(16)
-        + "0".ljust(12)
-        + "0".ljust(6)
-        + "0".ljust(6)
-        + "100644".ljust(8)
-        + str(len(data)).ljust(10)
-        + "`\n"
-    ).encode()
-    return header + data + (b"\n" if len(data) % 2 else b"")
-
-deb = (
-    b"!<arch>\n"
-    + ar_member("debian-binary", b"2.0\n")
-    + ar_member("control.tar.gz", control_gz)
-    + ar_member("data.tar.gz", data_gz)
-)
-
-control_text = (DEB_ROOT / "DEBIAN" / "control").read_text()
-version = next(
-    line.split(":", 1)[1].strip()
-    for line in control_text.splitlines()
-    if line.startswith("Version:")
-)
-
-out = ROOT / "dist" / f"com.xboxbridge.focusremote_{version}-1_iphoneos-arm.deb"
-out.parent.mkdir(parents=True, exist_ok=True)
-out.write_bytes(deb)
-
-print(f"OK {out} ({len(deb)} bytes)")
+if __name__ == "__main__":
+    if hashlib.sha256(PACKAGE.read_bytes()).hexdigest() != SHA256:
+        raise SystemExit("Original package checksum mismatch")
+    verify_member("control.tar.gz", {"./control": ROOT / "deb/DEBIAN/control"})
+    verify_member("data.tar.gz", {
+        f"./{LIB}/FocusRemote.dylib": ROOT / "build/FocusRemote.dylib",
+        f"./{LIB}/FocusRemote.plist": ROOT / "deb" / LIB / "FocusRemote.plist",
+    })
+    print(f"Verified original archive: {SHA256}")

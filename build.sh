@@ -8,17 +8,14 @@ if [ ! -d "$XCODE_ROOT" ]; then
   exit 1
 fi
 
-SDK="$XCODE_ROOT/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
-CLANG="$XCODE_ROOT/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"
+# Match the historical compiler and headers for offline comparison only.
+CLANG=/usr/bin/clang
 LD="$XCODE_ROOT/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld"
 INSTALL_NAME_TOOL="$XCODE_ROOT/Toolchains/XcodeDefault.xctoolchain/usr/bin/install_name_tool"
 
 mkdir -p build/stubs
-mkdir -p deb/Library/MobileSubstrate/DynamicLibraries
-mkdir -p dist
 
-"$CLANG" -c \
-  -isysroot "$SDK" \
+DEVELOPER_DIR=/Library/Developer/CommandLineTools "$CLANG" -c \
   -target armv7-apple-ios8.4.0 \
   -fobjc-arc \
   -x objective-c++ \
@@ -49,7 +46,6 @@ PY
   -arch armv7 \
   -ios_version_min 8.4 \
   -undefined dynamic_lookup \
-  -syslibroot "$SDK" \
   -o build/FocusRemote.dylib \
   build/FocusRemote.o \
   -Lbuild/stubs \
@@ -61,10 +57,4 @@ PY
 
 python3 adhoc_sign.py build/FocusRemote.dylib
 
-cp build/FocusRemote.dylib \
-  deb/Library/MobileSubstrate/DynamicLibraries/FocusRemote.dylib
-
 python3 package.py
-
-echo "Build complete:"
-ls -lh dist/*.deb
