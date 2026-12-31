@@ -1,0 +1,8 @@
+Package: com.xboxbridge.gba4iosxbox
+Name: GBA4iOS Xbox HID Test
+Version: 0.4-1
+Architecture: iphoneos-arm
+Description: Single-app Xbox HID input module for GBA4iOS on iOS 8.4.1
+Maintainer: Codex
+Depends: mobilesubstrate
+Section: Tweaks

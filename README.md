@@ -47,3 +47,12 @@ v4.1-archive.1 是归档标签，插件自身的版本仍为 **4.1**。请使用
 Xbox controller navigation for the home screen of a jailbroken iPad 3 running iOS 8.4.1. This archive restores the matching source for the original 4.1 binary. In-app taps and directional focus are unreliable. Read the [installation, privacy and recovery notes](docs/INSTALL.en.md) before use.
 
 [MIT License](LICENSE)
+
+
+## 附加组件：GBA4iOS Xbox HID 0.4
+
+GBA4iOS 手柄直连测试模块，不注入 SpringBoard，不影响系统启动。
+
+- 安装包：[xbox-hid-0.4/GBAXboxHID_0.4-1_iphoneos-arm.deb](xbox-hid-0.4/GBAXboxHID_0.4-1_iphoneos-arm.deb)
+- 源码与说明：[xbox-hid-0.4/README.md](xbox-hid-0.4/README.md)
+- 校验值：[xbox-hid-0.4/SHA256SUMS.txt](xbox-hid-0.4/SHA256SUMS.txt)
