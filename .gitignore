@@ -5,3 +5,4 @@ build/
 !dist/*.deb
 __pycache__/
 *.pyc
+!xbox-hid-0.4/*.deb
